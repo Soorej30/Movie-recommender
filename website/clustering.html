@@ -42,7 +42,7 @@
       Clustering is an <em>unsupervised</em> method. It puts similar things into groups without
       being told what the groups should be. Nobody hands it a "hit" or "flop" label. It only sees
       numbers, so any pattern it finds comes straight from the data. That is what makes it useful
-      for discovery. It can turn up families of movies that I never defined myself.
+      for discovery. It can turn up families of movies that nobody defined ahead of time.
     </p>
     <p>There are two main types of clustering:</p>
     <ul>
@@ -55,7 +55,7 @@
         round clusters of similar size.
       </li>
       <li>
-        <strong>Hierarchical clustering</strong> builds a tree of groups inside groups. I used
+        <strong>Hierarchical clustering</strong> builds a tree of groups inside groups. This project uses
         the <em>agglomerative</em> version, which works from the bottom up. Every movie starts as
         its own cluster, and the two closest clusters keep getting merged until only one is left.
         You can draw the whole merge history as a <strong>dendrogram</strong>. Cutting the tree at
@@ -71,13 +71,13 @@
       <li>
         <strong>Euclidean distance</strong> is the straight line distance between two points. You
         take the differences on every feature, square them, add them up and take the square root.
-        KMeans tries to keep points close to their centroid in this sense, so I used Euclidean
-        distance for KMeans.
+        KMeans tries to keep points close to their centroid in this sense, so Euclidean
+        distance is used for KMeans.
       </li>
       <li>
         <strong>Cosine similarity</strong>, <code>cos(a,b) = a&middot;b / (&Vert;a&Vert; &Vert;b&Vert;)</code>,
         looks at the <em>angle</em> between two vectors and ignores how long they are. Cosine
-        distance is just one minus the cosine similarity. I used it for the hierarchical
+        distance is just one minus the cosine similarity. It is used for the hierarchical
         clustering. On standardized data, two movies come out as cosine similar when they are
         above or below average on the <em>same</em> features in the same proportions. One movie
         can be way more extreme than the other and still count as similar, as long as the overall
@@ -89,12 +89,12 @@
       </li>
     </ul>
     <p>
-      <strong>How I'm using clustering here.</strong> I describe each movie by six numbers: budget,
-      revenue, popularity, vote count, average rating and runtime. Then I check whether movies fall
+      <strong>How clustering is used here.</strong> Each movie is described by six numbers: budget,
+      revenue, popularity, vote count, average rating and runtime. The question is whether movies fall
       into natural "success profiles". For example, do big budget crowd pleasers, cheap films that
       critics love and expensive flops show up as their own groups? Do those groups line up with
       things like franchises, prestige dramas or indie genre films? The algorithms never see
-      genre or title. I only bring those back at the end to make sense of each cluster.
+      genre or title. Those come back only at the end, to make sense of each cluster.
     </p>
     <div class="gallery">
       <figure>
@@ -115,15 +115,15 @@
       Clustering only works on <strong>numeric data with no labels</strong>. Distances like
       Euclidean and cosine are pure arithmetic on feature values, and you can't do arithmetic on a
       title or a genre. Labels such as rating tier also have to go. The whole idea of unsupervised
-      learning is to see what shows up <em>without</em> being given the answer. I kept the labels
-      to the side and only used them afterwards to explain the clusters.
+      learning is to see what shows up <em>without</em> being given the answer. The labels are kept
+      to the side and used only afterwards to explain the clusters.
     </p>
-    <p>I started from the cleaned TMDB dataset of 2,000 movies and did the following:</p>
+    <p>The starting point is the cleaned TMDB dataset of 2,000 movies. The prep steps were:</p>
     <ul>
-      <li><strong>Picked the features.</strong> I kept six numeric "success" columns: <code>budget</code>, <code>revenue</code>, <code>popularity</code>, <code>vote_count</code>, <code>vote_average</code> and <code>runtime</code>.</li>
+      <li><strong>Picked the features.</strong> Six numeric "success" columns: <code>budget</code>, <code>revenue</code>, <code>popularity</code>, <code>vote_count</code>, <code>vote_average</code> and <code>runtime</code> were kept.</li>
       <li><strong>Dealt with missing values.</strong> 215 movies had no budget or revenue, and you can't measure distance with blanks. Dropping them left <strong>1,785 movies</strong>.</li>
-      <li><strong>Log transform.</strong> Budget, revenue, popularity and vote count are heavily skewed. A few blockbusters are 100 times the median. I applied <code>log(1 + x)</code> so those few films don't dominate every distance.</li>
-      <li><strong>Standardized.</strong> I turned every column into a z score with mean 0 and standard deviation 1. Otherwise budget, which runs into hundreds of millions, would drown out a rating that only goes from 0 to 10. This step also centers the data. That's what makes cosine similarity meaningful here, since it ends up comparing each movie's pattern of above and below average values.</li>
+      <li><strong>Log transform.</strong> Budget, revenue, popularity and vote count are heavily skewed. A few blockbusters are 100 times the median. Applying <code>log(1 + x)</code> means those few films don't dominate every distance.</li>
+      <li><strong>Standardized.</strong> Every column became a z score with mean 0 and standard deviation 1. Otherwise budget, which runs into hundreds of millions, would drown out a rating that only goes from 0 to 10. This step also centers the data. That's what makes cosine similarity meaningful here, since it ends up comparing each movie's pattern of above and below average values.</li>
       <li><strong>Removed labels.</strong> Title, genre and rating tier are not part of the clustering input.</li>
     </ul>
     <div class="gallery">
@@ -147,7 +147,7 @@
   <section class="block">
     <h3>Code</h3>
     <p>
-      Everything is written in Python. I used <code>pandas</code>, sklearn for
+      Everything is written in Python, using <code>pandas</code>, sklearn for
       <code>KMeans</code>, <code>silhouette_score</code>, <code>adjusted_rand_score</code> and
       <code>StandardScaler</code>, scipy for <code>linkage</code>, <code>dendrogram</code>,
       <code>fcluster</code> and <code>pdist</code>, and <code>matplotlib</code> with
@@ -170,7 +170,7 @@ Z = linkage(dist, method="average")          # agglomerative, average linkage
 labels = fcluster(Z, t=k, criterion="maxclust")
 dendrogram(Z, truncate_mode="lastp", p=40)</code></pre>
     <p>
-      For the hierarchical clustering I went with average linkage. Ward linkage is a popular
+      The hierarchical clustering uses average linkage. Ward linkage is a popular
       choice, but it only works with Euclidean distance. Average linkage works with any distance,
       cosine included.
     </p>
@@ -182,9 +182,9 @@ dendrogram(Z, truncate_mode="lastp", p=40)</code></pre>
 
     <p><strong>1. Picking k for KMeans with the elbow and silhouette methods</strong></p>
     <p>
-      I ran KMeans for every k from 2 to 10. The <em>elbow</em> plot, which tracks the within
+      KMeans was run for every k from 2 to 10. The <em>elbow</em> plot, which tracks the within
       cluster sum of squares, drops smoothly. There's no sharp elbow, just a soft bend around k = 3
-      or 4. That was my first hint that the movies form more of a continuous spread than separate
+      or 4. That was the first hint that the movies form more of a continuous spread than separate
       islands.
     </p>
     <p>
@@ -204,7 +204,7 @@ dendrogram(Z, truncate_mode="lastp", p=40)</code></pre>
 
     <p><strong>2. Comparing k = 3, 4 and 5</strong></p>
     <p>
-      To see what extra clusters actually add, I compared KMeans at k = 3, 4 and 5. The panels
+      To see what extra clusters actually add, the panels compare KMeans at k = 3, 4 and 5. The plots
       below squash the six features down to two principal components just so they can be plotted.
       The clustering itself used all six. The k = 4 version was the easiest to make sense of, so
       here are its median values per cluster:
@@ -219,7 +219,7 @@ dendrogram(Z, truncate_mode="lastp", p=40)</code></pre>
       </table>
     </div>
     <p>
-      With <strong>k = 3</strong> I got three groups. There were blockbusters (550 movies, $94M
+      With <strong>k = 3</strong> there are three groups. There were blockbusters (550 movies, $94M
       median budget, $384M revenue, 7.4 rating), mainstream films that rated lower (780 movies,
       6.4 rating), and cheaper dramas that rated higher (455 movies, $15M budget, 7.2 rating).
     </p>
@@ -261,14 +261,14 @@ dendrogram(Z, truncate_mode="lastp", p=40)</code></pre>
 
     <p><strong>3. Hierarchical clustering with cosine similarity</strong></p>
     <p>
-      I ran agglomerative clustering with cosine distance and average linkage on the same 1,785
+      Agglomerative clustering with cosine distance and average linkage was run on the same 1,785
       movies. The full dendrogram below only shows the top 40 branches, otherwise it's
       impossible to read.
     </p>
     <p>
       The very last merge happens at a cosine distance of about 1.21. It joins two big branches
       that each came together much lower, at roughly 0.97 and 1.06. So the most natural place to
-      cut the tree is into <strong>two</strong> branches. I double checked this by cutting the
+      cut the tree is into <strong>two</strong> branches. This was double checked by cutting the
       tree at every k from 2 to 10 and computing the cosine silhouette each time.
       <strong>Hierarchical clustering also points to k = 2</strong> (silhouette 0.325), with
       k = 3 next (0.284). Cutting at k = 4 doesn't create a meaningful new group. It just splits
@@ -337,11 +337,11 @@ dendrogram(Z, truncate_mode="lastp", p=40)</code></pre>
   <section class="block">
     <h3>Conclusions</h3>
     <p>
-      When I grouped movies using only their numbers, with no genre or title, the clearest line
+      When movies are grouped using only their numbers, with no genre or title, the clearest line
       was <strong>scale</strong>. On one side are the big budget, high revenue films that everyone
       watches. On the other is a bigger group with everything else. KMeans with Euclidean distance
       and hierarchical clustering with cosine similarity work very differently, yet both picked
-      this two way split as the best one. That gives me a lot more confidence in it.
+      this two way split as the best one. Two such different methods agreeing gives a lot more confidence in it.
     </p>
     <p>With more clusters, a more interesting picture of movie success shows up:</p>
     <ul>
@@ -352,7 +352,7 @@ dendrogram(Z, truncate_mode="lastp", p=40)</code></pre>
       <li><strong>Success is a spectrum.</strong> No method and no k got a silhouette above 0.33. Movies don't fall into sharply separate types. They spread out smoothly, and the clusters are handy summaries of different regions rather than strict categories.</li>
     </ul>
     <p>
-      If I were a studio or building a recommender, I would treat commercial size and critical
+      A studio, or anyone building a recommender, should treat commercial size and critical
       reception as two separate things. The PCA tab looks at those two dimensions directly.
     </p>
   </section>

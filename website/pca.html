@@ -46,7 +46,7 @@
       at a right angle to the first, so the two are uncorrelated. The rest follow the same rule.
     </p>
     <p>
-      Why does this help? Real variables tend to move together. In my movie data, budget, revenue
+      Why does this help? Real variables tend to move together. In this movie data, budget, revenue
       and popularity usually go up at the same time. So instead of tracking all of them separately,
       a few components can hold most of the same information.
     </p>
@@ -74,7 +74,7 @@
       tiny eigenvalues. This matters because data with lots of columns causes real problems:
     </p>
     <ul>
-      <li><strong>You can't look at it.</strong> We can only see two or three axes at a time. My ten column dataset would need 45 separate scatter plots, and none of them shows the full picture.</li>
+      <li><strong>You can't look at it.</strong> People can only see two or three axes at a time. A ten column dataset would need 45 separate scatter plots, and none of them shows the full picture.</li>
       <li><strong>The curse of dimensionality.</strong> Every extra dimension makes the data more spread out and sparse. Points also start to look about equally far apart, which hurts anything based on distance, like clustering or KNN.</li>
       <li><strong>Repeated information.</strong> When columns are correlated, they are basically saying the same thing twice. This is called multicollinearity, and it makes models shaky and hard to read.</li>
       <li><strong>Overfitting.</strong> More features give a model more room to learn noise instead of real patterns.</li>
@@ -103,20 +103,20 @@
     <h3>Data Prep</h3>
     <p>
       PCA is picky about its input. The data has to be <strong>numeric, complete and on the same
-      scale</strong>. Here is what I did to get there:
+      scale</strong>. These were the steps to get there:
     </p>
     <ul>
-      <li><strong>Numbers only, no labels.</strong> PCA works with variances and correlations, and you can't compute those for text or categories. So I removed title, genre and rating tier. I only brought rating tier back later to color the plots.</li>
-      <li><strong>No missing values.</strong> I dropped movies that had no budget or revenue listed. That left me with <strong>1,785 movies</strong>.</li>
-      <li><strong>Fixing skew.</strong> PCA chases variance, so a few giant blockbusters would end up defining the components on their own. To stop that, I applied <code>log(1 + x)</code> to budget, revenue, popularity and vote count.</li>
-      <li><strong>Standardizing.</strong> PCA is very sensitive to scale. If I left budget in raw dollars, its variance would be so huge that it would become PC1 by itself. I turned every column into a z score with mean 0 and standard deviation 1. This means PCA is really running on the correlation matrix, and every variable starts out equal.</li>
+      <li><strong>Numbers only, no labels.</strong> PCA works with variances and correlations, and you can't compute those for text or categories. So title, genre and rating tier were removed. Rating tier came back only later, to color the plots.</li>
+      <li><strong>No missing values.</strong> Movies with no budget or revenue listed were dropped. That left <strong>1,785 movies</strong>.</li>
+      <li><strong>Fixing skew.</strong> PCA chases variance, so a few giant blockbusters would end up defining the components on their own. To stop that, <code>log(1 + x)</code> was applied to budget, revenue, popularity and vote count.</li>
+      <li><strong>Standardizing.</strong> PCA is very sensitive to scale. Left in raw dollars, budget's variance would be so huge that it would become PC1 by itself. Every column was turned into a z score with mean 0 and standard deviation 1. This means PCA is really running on the correlation matrix, and every variable starts out equal.</li>
     </ul>
     <p>
-      I used ten numeric columns: <code>budget</code>, <code>revenue</code>,
+      Ten numeric columns were used: <code>budget</code>, <code>revenue</code>,
       <code>popularity</code>, <code>vote_count</code>, <code>vote_average</code>,
       <code>runtime</code>, <code>release_year</code>, <code>num_genres</code>,
-      <code>num_spoken_languages</code> and <code>overview_length</code>. That is more than I used
-      for clustering. I wanted PCA to have more correlated structure to work with.
+      <code>num_spoken_languages</code> and <code>overview_length</code>. That is more than
+      clustering used, so PCA has more correlated structure to work with.
     </p>
     <div class="gallery">
       <figure>
@@ -139,7 +139,7 @@
   <section class="block">
     <h3>Code</h3>
     <p>
-      I wrote the PCA in Python. It uses sklearn for <code>StandardScaler</code> and
+      The PCA is written in Python. It uses sklearn for <code>StandardScaler</code> and
       <code>PCA</code>, plus <code>pandas</code>, <code>numpy</code>, <code>matplotlib</code> and
       <code>seaborn</code>. One script does the whole thing. It preps the data, fits PCA, prints
       the eigenvalues and loadings, and makes every chart you see on this page.
@@ -187,7 +187,7 @@ cumulative = np.cumsum(pca.explained_variance_ratio_)</code></pre>
     <p>
       Four components have an eigenvalue above 1. That is the Kaiser rule, a common cutoff for
       deciding which components are worth keeping, and those four cover 64.5%. To reach
-      <strong>80% I need 6 components</strong>, and to reach <strong>95% I need 9</strong>.
+      <strong>80% takes 6 components</strong>, and reaching <strong>95% takes 9</strong>.
     </p>
     <p>
       After PC1 the variance is spread out pretty evenly. That makes sense. Release year, spoken
@@ -208,7 +208,7 @@ cumulative = np.cumsum(pca.explained_variance_ratio_)</code></pre>
 
     <p><strong>2. How the variables relate to the components</strong></p>
     <p>
-      I used three plots to show this. The <em>loadings heatmap</em> is the simplest. It just
+      Three plots show this. The <em>loadings heatmap</em> is the simplest. It just
       shows the eigenvector weights as a grid.
     </p>
     <p>
@@ -242,7 +242,7 @@ cumulative = np.cumsum(pca.explained_variance_ratio_)</code></pre>
     <div class="gallery wide">
       <figure>
         <a class="zoom" href="assets/img/pca/pca_biplot.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/pca/pca_biplot.png" alt="PCA biplot of movies and variable arrows colored by rating tier"></a>
-        <figcaption><strong>Biplot of PC1 and PC2.</strong> Every dot is a movie, colored by its rating tier. I added the colors after running PCA, so they had no effect on the result. The "Excellent" movies collect in the upper right, where both size and acclaim are high. The "Mixed" ones sit in the lower left. Budget and number of genres point down and to the right, away from the best rated films.</figcaption>
+        <figcaption><strong>Biplot of PC1 and PC2.</strong> Every dot is a movie, colored by its rating tier. The colors were added after running PCA, so they had no effect on the result. The "Excellent" movies collect in the upper right, where both size and acclaim are high. The "Mixed" ones sit in the lower left. Budget and number of genres point down and to the right, away from the best rated films.</figcaption>
       </figure>
     </div>
     <div class="gallery">
@@ -257,7 +257,7 @@ cumulative = np.cumsum(pca.explained_variance_ratio_)</code></pre>
   <section class="block">
     <h3>Conclusions</h3>
     <p>
-      The biggest thing PCA taught me is that movie success isn't one single thing. In my data it
+      The biggest lesson from PCA is that movie success isn't one single thing. In this data it
       splits into two mostly separate parts.
     </p>
     <ul>
@@ -267,8 +267,8 @@ cumulative = np.cumsum(pca.explained_variance_ratio_)</code></pre>
       <li><strong>Release timing and language are their own story.</strong> Release year, number of languages and synopsis length barely show up in the first two components. In this sample they aren't strongly linked to how well a movie does.</li>
     </ul>
     <p>
-      This fits with what I found in the clustering tab. Those clusters are mostly just different
-      regions of this size and acclaim map. Going forward, PC1 and PC2 give me a short,
+      This fits with what the clustering tab found. Those clusters are mostly just different
+      regions of this size and acclaim map. Going forward, PC1 and PC2 give a short,
       uncorrelated two number summary of any movie: how commercially big it is and how well it
       was received.
     </p>

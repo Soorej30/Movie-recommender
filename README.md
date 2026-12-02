@@ -1,4 +1,4 @@
-# What Drives Movie Success? — CSCI 5612 Project (Module 1)
+# What Drives Movie Success? — CSCI 5612 Project
 
 Topic: what combination of genre, budget, cast/crew, language, region, and
 release timing is associated with a movie becoming popular, highly rated, and
@@ -23,6 +23,7 @@ website/            The static project website (all course-required tabs)
    - Copy the "API Key (v3 auth)" value.
 2. `cp .env.example .env` and paste the key in as `TMDB_API_KEY=...`.
 3. Install dependencies: `pip install -r scripts/requirements.txt`
+   (on macOS, XGBoost also needs the OpenMP runtime: `brew install libomp`)
 
 ## Running the pipeline
 
@@ -40,6 +41,9 @@ python scripts/naive_bayes.py         # Multinomial + Bernoulli NB -> img/naive_
 python scripts/decision_tree.py       # three decision trees -> img/decision_trees/, data/prepared/dt_*.csv
 python scripts/regression.py          # linear (revenue) + logistic (High rating) regression -> img/regression/, data/prepared/reg_*.csv
 python scripts/adaboost.py            # one-hot encoding + tuned AdaBoost vs decision tree -> img/adaboost/, data/prepared/ada_*.csv
+python scripts/gradient_boosting.py   # tuned gradient boosting vs AdaBoost -> img/gradient_boosting/, data/prepared/gb_*.csv
+python scripts/xgboost_model.py       # XGBoost with early stopping + every-model comparison -> img/xgboost/, data/prepared/xgb_*.csv
+python scripts/story_figures.py       # plain-language charts for the Introduction Q&A and Conclusions -> img/story/
 ```
 
 Edit the `CONFIG` dictionary at the top of `scripts/fetch_tmdb.py` to change

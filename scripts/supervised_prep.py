@@ -67,6 +67,15 @@ def split_ids(df):
     return set(train_ids), set(test_ids)
 
 
+PRED_DIR = PREP_DIR / "predictions"
+PRED_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def save_predictions(name, ids, y_true, y_pred):
+    """Test-set predictions, read by xgboost_model.py for the all-model comparison table."""
+    pd.DataFrame({"id": ids, "actual": y_true, "predicted": y_pred}).to_csv(PRED_DIR / f"{name}.csv", index=False)
+
+
 def save_table_image(df, path, title, max_rows=8, max_cols=10, float_fmt="{:.2f}"):
     subset = df.iloc[:max_rows, :max_cols].copy()
     for col in subset.columns:

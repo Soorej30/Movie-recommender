@@ -33,14 +33,302 @@
 </header>
 
 <main>
-  <h2 class="page-title">GradientBoosting</h2>
+  <h2 class="page-title">Gradient Boosting</h2>
 
+  <!-- ============================================================ OVERVIEW -->
   <section class="block">
     <h3>Overview</h3>
     <p>
-      Gradient boosting also builds trees one after another, but each new tree is fit to the <em>residual errors</em> (the gradient of the loss) of the ensemble so far, not to reweighted rows. It will be applied to the same reception-class task used on the Naive Bayes, Decision Trees and AdaBoost tabs so the results can be compared directly.
+      Gradient boosting is, like AdaBoost, a <strong>boosting</strong> method. It builds many
+      small trees <em>one after another</em>, and each new tree tries to fix what the trees before
+      it still get wrong. The difference is in <em>how</em> each tree is told what to fix.
+      AdaBoost reweights the rows. Gradient boosting instead gives each new tree a new
+      <em>target</em> to predict: the remaining error.
     </p>
-    <p class="status-note">Full analysis arrives in a later module.</p>
+
+    <p><strong>A running sum of small trees</strong></p>
+    <p>
+      The model is literally a sum. It starts with a constant guess <em>F<sub>0</sub></em>, for
+      example the average value, or for classification the log-odds of each class in the training
+      data. Each round <em>m</em> adds one small tree <em>h<sub>m</sub></em>, scaled down by the
+      learning rate <em>&nu;</em>:
+    </p>
+    <p style="text-align:center"><em>F<sub>m</sub>(x) = F<sub>m&minus;1</sub>(x) + &nu; &middot; h<sub>m</sub>(x)</em>, &nbsp;so after <em>M</em> rounds &nbsp;<em>F(x) = F<sub>0</sub> + &nu; (h<sub>1</sub>(x) + h<sub>2</sub>(x) + &hellip; + h<sub>M</sub>(x))</em></p>
+    <p>
+      No single tree is a good model. Each one only nudges the running total in the right
+      direction, and the final prediction is the sum of all the nudges.
+    </p>
+
+    <p><strong>Why each tree is fit to the negative gradient</strong></p>
+    <p>
+      Training means making a <strong>loss</strong> as small as possible. The loss is a number that
+      measures how wrong the current predictions are. For each training row, the
+      <em>gradient</em> of the loss with respect to the current prediction <em>F(x<sub>i</sub>)</em>
+      says which way the prediction should move to lower the loss, and how hard. The
+      <strong>negative gradient</strong> points downhill. So each new tree is fit to the negative
+      gradients, called <em>pseudo-residuals</em>, and adding it to <em>F</em> is one step of
+      gradient descent, carried out in the space of functions instead of on a list of numbers.
+    </p>
+    <ul>
+      <li>
+        <strong>Squared-error loss</strong> (regression): <em>L = &frac12;(y &minus; F)<sup>2</sup></em>.
+        Its negative gradient is <em>y &minus; F</em>, which is just the <strong>ordinary
+        residual</strong>. So for regression, gradient boosting means "fit a tree to what is left
+        over, add it, and repeat", as in the toy example below.
+      </li>
+      <li>
+        <strong>Log-loss</strong> (classification, which is what this tab uses): the model keeps one
+        running score per class, and the negative gradient for a class is <em>(1 if the movie is in
+        that class, otherwise 0) &minus; the predicted probability of that class</em>. A movie that
+        is really High but only gets a 30% High probability produces a large residual of 0.7, so the
+        next High tree works hard to raise it.
+      </li>
+    </ul>
+    <p>
+      Because the recipe only needs a gradient, the same algorithm works with any loss that can be
+      differentiated. That flexibility is the main idea behind "<em>gradient</em>" boosting.
+    </p>
+    <div class="gallery wide">
+      <figure>
+        <a class="zoom" href="assets/img/gradient_boosting/concept_running_sum.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/gradient_boosting/concept_running_sum.png" alt="Gradient boosting on toy data: constant start, trees fit to residuals, and the running sum after 1, 5 and 50 trees"></a>
+        <figcaption><strong>Gradient boosting step by step (toy data, squared error).</strong> Top: start from the mean (3.99). Tree 1 is fit to the residuals <em>y &minus; F<sub>0</sub></em>, which here are the negative gradient. After adding 0.3 &times; tree 1, the residuals shrink, and tree 2 is fit to those <em>new</em> residuals. Bottom: the running sum after 1, 5 and 50 trees. Training error falls from 4.06 to 1.01 to 0.10. By 50 trees, the curve is starting to chase individual noisy points, which is the first sign of overfitting.</figcaption>
+      </figure>
+    </div>
+
+    <p><strong>The learning rate</strong></p>
+    <p>
+      The learning rate <em>&nu;</em> (also called shrinkage) multiplies every tree before it is
+      added. With <em>&nu;</em> = 1, each tree's full correction goes in. With <em>&nu;</em> = 0.1,
+      only a tenth of it does, so the model takes small, careful steps. Smaller steps need more
+      trees to get to the same place, but they usually end up somewhere better, because no single
+      tree, which may be partly fitting noise, can swing the predictions too far. In practice,
+      learning rate and number of trees are tuned together. Halving the learning rate roughly
+      doubles the number of trees needed.
+    </p>
+
+    <p><strong>Why too many trees overfit</strong></p>
+    <p>
+      Every new tree is built to lower the <em>training</em> loss, and it always can. There is
+      always something left in the residuals to fit, even when it's pure noise. So training error
+      keeps falling, while error on new data falls, levels off, and then starts to rise again once
+      the trees are fitting quirks of the training rows. Unlike a random forest, where adding trees
+      never hurts, gradient boosting has a <em>best</em> number of trees, and going past it makes
+      the model worse. That number has to be found on data the model wasn't trained on, using
+      cross-validation or a validation set. Small trees (low <code>max_depth</code>) and small
+      learning rates push that point further out and make the curve flatter near the best value.
+    </p>
+    <div class="gallery">
+      <figure>
+        <a class="zoom" href="assets/img/gradient_boosting/concept_learning_rate.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/gradient_boosting/concept_learning_rate.png" alt="Training and validation error as trees are added for three learning rates"></a>
+        <figcaption><strong>Learning rate and overfitting (toy data).</strong> Left: training error drops toward zero at every learning rate. Right: validation error tells a different story. At learning rate 1.0, it bottoms out almost immediately at a poor value. At 0.1 it reaches its best (dot) after about 30 trees and then creeps up as more trees are added. At 0.02 it gets there slowly but ends up lowest, and stays flat for a long time.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ============================================================ DATA PREP -->
+  <section class="block">
+    <h3>Data Prep</h3>
+    <p>
+      Gradient boosting is supervised, so it needs <strong>labeled data</strong>. The task is the
+      same as on every classification tab: predict <code>reception_class</code> (<strong>Low</strong>
+      for a TMDB rating of 6.5 or below, <strong>Medium</strong> above 6.5 up to 7.2,
+      <strong>High</strong> above 7.2) using only what a studio knows before release. That means
+      the same 1,828 movies with a known budget, and the same features as the AdaBoost tab.
+    </p>
+    <ul>
+      <li><strong>Numeric columns, used as they are (6):</strong> <code>budget_musd</code>, <code>runtime</code>, <code>release_year</code>, <code>release_month</code>, <code>num_genres</code>, <code>num_spoken_languages</code>. Trees split on thresholds, so no scaling is needed.</li>
+      <li><strong>Genres (18):</strong> one 0/1 column per TMDB genre, built from the "|"-separated <code>genres</code> text. A movie can have several 1s.</li>
+      <li><strong>Categorical columns, one-hot encoded (15):</strong> <code>original_language</code>, <code>primary_country</code> and <code>release_season</code> (from the release month). Each frequent value becomes its own 0/1 column. The encoder is fit on the <em>training</em> rows only, and any value seen in fewer than 20 training movies goes into an <code>_other</code> column. scikit-learn's <code>GradientBoostingClassifier</code> only accepts numbers, so this step is required. Numbering the categories (US = 1, GB = 2, &hellip;) would make up an order that doesn't exist.</li>
+      <li><strong>Left out on purpose:</strong> vote count, popularity and revenue. They're measured after release, so using them would leak the answer.</li>
+    </ul>
+    <p>That gives <strong>39 numeric features</strong> per movie.</p>
+    <div class="gallery">
+      <figure>
+        <a class="zoom" href="assets/img/adaboost/data_before.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/adaboost/data_before.png" alt="Data before encoding"></a>
+        <figcaption><strong>Before.</strong> Language, country, season and genres are still text.</figcaption>
+      </figure>
+      <figure>
+        <a class="zoom" href="assets/img/adaboost/data_onehot.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/adaboost/data_onehot.png" alt="One-hot encoded columns"></a>
+        <figcaption><strong>The one-hot step.</strong> Each category value becomes its own 0/1 column.</figcaption>
+      </figure>
+      <figure>
+        <a class="zoom" href="assets/img/gradient_boosting/data_labeled.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/gradient_boosting/data_labeled.png" alt="Labeled all-numeric data for gradient boosting"></a>
+        <figcaption><strong>The data used.</strong> All-numeric and labeled. Only some of the 39 feature columns fit in the picture.</figcaption>
+      </figure>
+    </div>
+
+    <p><strong>Training set and testing set</strong></p>
+    <p>
+      The labeled movies are split 75/25 into a <strong>training set</strong> (1,371 movies) and a
+      <strong>testing set</strong> (457 movies). The split is stratified, so both sides have the same
+      mix of Low, Medium and High, and it uses a fixed random seed. It's the <em>same</em> split, by
+      movie id, used on every supervised tab, so all the models are graded on the same 457 movies.
+      All tuning happens with 5-fold cross-validation <em>inside</em> the training set. The testing
+      set is used exactly once, to score the final model.
+    </p>
+    <p>
+      The two sets <strong>must be disjoint</strong>. Gradient boosting can always lower its
+      training loss by adding more trees, so with enough rounds it will fit the training movies
+      almost perfectly, noise included. If test movies were also in training, the test score would
+      reward that memorization and hide the overfitting that the tuning is trying to catch. Only
+      movies the model never saw show how it will do on a new release. The code checks that the
+      train and test ids don't overlap.
+    </p>
+    <div class="gallery">
+      <figure>
+        <a class="zoom" href="assets/img/gradient_boosting/train_sample.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/gradient_boosting/train_sample.png" alt="Training set sample"></a>
+        <figcaption><strong>Training set sample</strong> (1,371 movies).</figcaption>
+      </figure>
+      <figure>
+        <a class="zoom" href="assets/img/gradient_boosting/test_sample.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/gradient_boosting/test_sample.png" alt="Testing set sample"></a>
+        <figcaption><strong>Testing set sample</strong> (457 movies). No id appears in both sets.</figcaption>
+      </figure>
+      <figure>
+        <a class="zoom" href="assets/img/gradient_boosting/train_test_split.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/gradient_boosting/train_test_split.png" alt="Class balance of training and testing sets"></a>
+        <figcaption><strong>The split.</strong> Same class mix on both sides.</figcaption>
+      </figure>
+    </div>
+    <div class="data-links">
+      <a href="../data/prepared/ada_before.csv">Data before encoding (CSV)</a>
+      <a href="../data/prepared/gb_labeled.csv">Labeled data (CSV)</a>
+      <a href="../data/prepared/gb_train.csv">Training set (CSV)</a>
+      <a href="../data/prepared/gb_test.csv">Testing set (CSV)</a>
+    </div>
+  </section>
+
+  <!-- ============================================================ CODE -->
+  <section class="block">
+    <h3>Code</h3>
+    <p>
+      The code is in Python, using scikit-learn's <code>GradientBoostingClassifier</code>,
+      <code>OneHotEncoder</code>, <code>StratifiedKFold</code> and metrics, plus
+      <code>pandas</code> and <code>matplotlib</code>. The encoding is shared with the AdaBoost
+      code, and the label and split come from the shared supervised-prep file.
+    </p>
+    <div class="data-links">
+      <a href="../scripts/gradient_boosting.py">gradient_boosting.py (full code)</a>
+      <a href="../scripts/adaboost.py">adaboost.py (shared encoding)</a>
+      <a href="../scripts/supervised_prep.py">supervised_prep.py (label and split)</a>
+    </div>
+<pre><code># tune learning_rate x max_depth with 5-fold CV inside the training set;
+# staged_predict_proba gives validation predictions after EVERY tree from a single fit
+for lr in [0.02, 0.05, 0.1, 0.3]:
+    for depth in [1, 2, 3]:
+        m = GradientBoostingClassifier(n_estimators=600, learning_rate=lr, max_depth=depth)
+        m.fit(X_fold_train, y_fold_train)
+        for k, p in enumerate(m.staged_predict_proba(X_fold_val)):
+            val_acc[k] = (m.classes_[p.argmax(1)] == y_fold_val).mean()
+            val_loss[k] = log_loss(y_fold_val, p)
+
+# final model, refit on all 1,371 training movies, scored once on the testing set
+gb = GradientBoostingClassifier(n_estimators=171, learning_rate=0.1, max_depth=1, random_state=42)
+gb.fit(X_train, y_train)
+print(accuracy_score(y_test, gb.predict(X_test)))</code></pre>
+  </section>
+
+  <!-- ============================================================ RESULTS -->
+  <section class="block">
+    <h3>Results</h3>
+
+    <p><strong>Tuning: learning rate, tree depth and number of trees</strong></p>
+    <p>
+      Three settings were tuned together: the <strong>learning rate</strong> (0.02, 0.05, 0.1,
+      0.3), the <strong>tree depth</strong> (<code>max_depth</code> 1, 2, 3) and the
+      <strong>number of trees</strong> (every value from 1 to 600). That's 12 combinations, each
+      scored by 5-fold cross-validation on the training movies. Validation accuracy and validation
+      log-loss were recorded after every single tree.
+    </p>
+    <div class="gallery wide">
+      <figure>
+        <a class="zoom" href="assets/img/gradient_boosting/tuning_validation_curves.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/gradient_boosting/tuning_validation_curves.png" alt="Validation error and validation log-loss as trees are added for four learning rates"></a>
+        <figcaption><strong>Validation error as trees are added (depth 1).</strong> Left: validation error (1 minus accuracy). Right: validation log-loss, the quantity the model actually minimizes. The pattern from the overview shows up clearly in the log-loss. At learning rate 0.3 it bottoms out at about 85 trees and then climbs steadily, which is overfitting. At 0.1 the minimum comes later (about 250 trees) and is flatter. At 0.02 it is still falling at 600 trees. The error curve on the left is noisier, but it dips lowest for learning rate 0.1 at 171 trees.</figcaption>
+      </figure>
+    </div>
+    <div class="gallery">
+      <figure>
+        <a class="zoom" href="assets/img/gradient_boosting/tuning_grid_heatmap.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/gradient_boosting/tuning_grid_heatmap.png" alt="Heatmap of best validation accuracy by learning rate and depth"></a>
+        <figcaption><strong>The tuning grid.</strong> Best validation accuracy for each learning rate and depth, with the number of trees where it happened. Every cell lands between 53.8% and 54.8%. Bigger learning rates and deeper trees just get there in fewer trees (20 trees at lr 0.3 and depth 3, compared with 548 at lr 0.02 and depth 1).</figcaption>
+      </figure>
+      <figure>
+        <a class="zoom" href="assets/img/gradient_boosting/tuning_train_vs_val.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/gradient_boosting/tuning_train_vs_val.png" alt="Training versus validation accuracy for three depths"></a>
+        <figcaption><strong>Training vs. validation, learning rate 0.1.</strong> Deeper trees push training accuracy up much faster (dashed). Depth 3 passes 80% on the training folds by about 100 trees and reaches 99% by 600. Validation accuracy (solid) peaks near 54% early on, and then, for depths 2 and 3, slowly drifts <em>down</em> to about 50% as more trees are added. That's too many trees overfitting, exactly as described in the overview. Stumps (depth 1) overfit the slowest.</figcaption>
+      </figure>
+    </div>
+    <p>
+      The winning setting was <strong>learning rate 0.1, depth 1 (stumps), 171 trees</strong>, at
+      54.8% mean validation accuracy. The grid is very flat, though. All 12 settings are within one
+      point of each other, so the tuning mostly found a <em>safe</em> setting (simple trees and a
+      moderate number of rounds) rather than a much better one. Depth 1 means each tree looks at one
+      feature at a time, so the model adds up separate effects of runtime, genre, budget and so on,
+      without combining them. That this works as well as deeper trees says there isn't much
+      interaction between the features to find in this data.
+    </p>
+
+    <p><strong>The tuned model on the testing set</strong></p>
+    <p>
+      Refit on all 1,371 training movies, the tuned model scores <strong>56.5% accuracy</strong> on
+      the 457 testing movies (258 correct). Training accuracy is 58.8%, so the model is only mildly
+      overfit. The baseline of always guessing the largest class gets 35.2%.
+    </p>
+    <div class="gallery">
+      <figure>
+        <a class="zoom" href="assets/img/gradient_boosting/cm_gradient_boosting.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/gradient_boosting/cm_gradient_boosting.png" alt="Confusion matrix for tuned gradient boosting"></a>
+        <figcaption><strong>Confusion matrix (56.5%).</strong> The diagonal (70, 80, 108) is the correct calls. High is the easiest class (67% found). Medium and Low are each found about half the time. Only 37 movies are off by two steps.</figcaption>
+      </figure>
+      <figure>
+        <a class="zoom" href="assets/img/gradient_boosting/feature_importance.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/gradient_boosting/feature_importance.png" alt="Gradient boosting feature importance"></a>
+        <figcaption><strong>Feature importance.</strong> Runtime (0.30) leads, followed by drama (0.18), animation (0.12) and budget (0.11). Horror and release year add a little more. The same top four appear on the Decision Trees and AdaBoost tabs.</figcaption>
+      </figure>
+    </div>
+    <p>
+      For reference, scikit-learn's <em>default</em> setting (100 trees, learning rate 0.1, depth 3)
+      happened to score 58.0% on the testing set, 1.5 points <em>higher</em> than the tuned model,
+      even though cross-validation rated it lower (about 53% at 100 depth-3 trees, compared with 54.8%). This is a reminder of
+      how noisy a single 457-movie test set is. Seven movies is a 1.5-point swing. The tuned model
+      is the one reported, because the testing set can't be used to choose settings. That would
+      make it part of training, and the reported score would no longer be honest.
+    </p>
+
+    <p><strong>Gradient boosting vs. AdaBoost (Part 4)</strong></p>
+    <div class="table-wrap">
+      <table class="results-table">
+        <tr><th>Model (same 457 test movies)</th><th>Settings</th><th>Accuracy</th><th>Recall: Low</th><th>Recall: Medium</th><th>Recall: High</th></tr>
+        <tr><td>Baseline</td><td>always the largest class</td><td>35.2%</td><td></td><td></td><td></td></tr>
+        <tr><td>Decision tree (Part 3)</td><td>entropy, depth 4</td><td>50.1%</td><td>60.7%</td><td>19.3%</td><td>72.0%</td></tr>
+        <tr><td>AdaBoost (Part 4)</td><td>426 stumps, learning rate 1.0</td><td>54.9%</td><td>53.3%</td><td>50.3%</td><td>60.9%</td></tr>
+        <tr><td><strong>Gradient boosting</strong></td><td>171 stumps, learning rate 0.1</td><td><strong>56.5%</strong></td><td>51.9%</td><td>49.7%</td><td><strong>67.1%</strong></td></tr>
+      </table>
+    </div>
+    <div class="gallery">
+      <figure>
+        <a class="zoom" href="assets/img/gradient_boosting/gb_vs_adaboost.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/gradient_boosting/gb_vs_adaboost.png" alt="Accuracy of gradient boosting compared with AdaBoost and the decision tree"></a>
+        <figcaption><strong>Same testing movies.</strong> Tuned gradient boosting edges out AdaBoost, and both clearly beat the single tree.</figcaption>
+      </figure>
+    </div>
+    <p>
+      Gradient boosting beats AdaBoost by <strong>1.6 points</strong> (56.5% vs. 54.9%, so 7 more
+      movies correct out of 457), and it does it with fewer than half as many stumps (171 vs.
+      426). The two models are close cousins. Both add up stumps, and they agree on 84.5% of the
+      testing movies. The gain comes almost entirely from the <strong>High</strong> class, where
+      gradient boosting finds 67% of High films compared with 61% for AdaBoost, while Low and Medium
+      stay about the same. A likely reason is the loss being minimized. AdaBoost's exponential loss
+      reacts very strongly to the hardest, most mislabeled-looking movies, while log-loss reacts
+      more gently. Log-loss also gives real class probabilities, which AdaBoost doesn't. A 1.6-point
+      gap on 457 movies is small, though. Seen alongside the cross-validation results, the fair
+      summary is that the two boosting methods perform about the same here, with gradient boosting
+      a little ahead.
+    </p>
+  </section>
+
+  <!-- ============================================================ CONCLUSIONS -->
+  <section class="block">
+    <h3>Conclusions</h3>
+    <ul>
+      <li><strong>Small, separate signals add up.</strong> The best model is a sum of 171 single-question trees. Each one adds a little evidence: "is it long?", "is it a drama?", "is it animated?", "how big is the budget?". Together they get the audience reception right 56.5% of the time across three classes, compared with 35% for guessing. Deeper trees that combine features didn't help. How audiences react seems to be driven by several separate factors that add up, rather than by complicated combinations.</li>
+      <li><strong>Runtime, drama, animation and budget tell most of the story.</strong> These four carry about 70% of the model's total importance. Longer films, dramas and animated films lean toward High ratings. Bigger budgets don't. That's the same pattern found on every other tab, so it's a stable finding about this data rather than a quirk of one method.</li>
+      <li><strong>Great films are the easiest to spot.</strong> Gradient boosting finds two out of three High-rated films from pre-release facts alone. "Good but not great" films are still the hardest. Half of them are mistaken for one of their neighbors.</li>
+      <li><strong>There's a ceiling on what pre-release facts can do.</strong> Twelve very different settings all landed within one point of each other. More tuning won't help much. Getting meaningfully better predictions would need information about the film itself, such as cast, director track record or early reviews, which this data doesn't include.</li>
+    </ul>
   </section>
 </main>
 

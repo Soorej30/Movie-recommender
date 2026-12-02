@@ -41,7 +41,7 @@ from sklearn.metrics import accuracy_score, confusion_matrix, classification_rep
 
 from supervised_prep import (ROOT, PREP_DIR, SEED, CLASSES, CLASS_COLORS, ACCENT_GOLD, ACCENT_RED,
                              load_labeled, genre_dummies, split_ids, save_table_image,
-                             save_split_image, plot_confusion)
+                             save_split_image, plot_confusion, save_predictions)
 import decision_tree
 
 IMG_DIR = ROOT / "website" / "assets" / "img" / "adaboost"
@@ -352,6 +352,7 @@ def main():
     model = AdaBoostClassifier(estimator=stump(), n_estimators=best_n, learning_rate=best_lr, random_state=SEED)
     model.fit(X_train, y_train)
     pred = model.predict(X_test)
+    save_predictions("adaboost", df.loc[te, "id"].values, y_test.values, pred)
     acc = accuracy_score(y_test, pred)
     cm = confusion_matrix(y_test, pred, labels=CLASSES)
     print(f"  tuned AdaBoost: test accuracy {acc:.3f} (train {model.score(X_train, y_train):.3f}), "

@@ -69,7 +69,7 @@
       AdaBoost's usual weak learner is a <strong>decision stump</strong>, which is a decision tree
       with just one split. It asks a single question, like "Is runtime 118.5 minutes or less?", and
       predicts one class for "yes" and another for "no". On its own a stump is a poor model (one
-      stump gets 42.9% on my data, against a 35.2% baseline). But it's fast, hard to overfit, and
+      stump gets 42.9% on this data, against a 35.2% baseline). But it's fast, hard to overfit, and
       just better than chance, and that's all boosting needs.
     </p>
 
@@ -86,7 +86,7 @@
     <p>
       The <strong>learning rate</strong> shrinks every alpha. That slows the learning down, so more
       rounds are needed, but it often generalizes better. Learning rate and number of rounds trade
-      off against each other, which is why I tune them together below.
+      off against each other, which is why they are tuned together below.
     </p>
     <div class="gallery wide">
       <figure>
@@ -106,8 +106,8 @@
   <section class="block">
     <h3>Data Prep</h3>
     <p>
-      AdaBoost is supervised, so it needs labeled data. I kept the same task as the Naive Bayes and
-      Decision Trees tabs so the results can be compared. The label is
+      AdaBoost is supervised, so it needs labeled data. The task is the same as on the Naive Bayes and
+      Decision Trees tabs, so the results can be compared. The label is
       <code>reception_class</code>: <strong>Low</strong> (rating 6.5 or below),
       <strong>Medium</strong> (above 6.5 up to 7.2) or <strong>High</strong> (above 7.2), predicted
       only from things known before release.
@@ -117,7 +117,7 @@
       <code>AdaBoostClassifier</code> only accepts numeric input. Six columns are already numeric:
       budget in $M, runtime, release year, release month, number of genres and number of spoken
       languages. Stumps split on thresholds, so these need no scaling. The 18 genres are already
-      one 0/1 column each. That leaves three <strong>categorical text columns</strong>, which I
+      one 0/1 column each. That leaves three <strong>categorical text columns</strong>, which are
       turned into numbers with <strong>one-hot encoding</strong>:
     </p>
     <ul>
@@ -130,8 +130,8 @@
       columns. Exactly one of them is 1 for each movie. For example, a US production becomes
       <code>primary_country_US = 1</code> with every other country column 0. You can't just number
       the categories (US = 1, GB = 2, FR = 3, &hellip;), because a stump would then treat "France is
-      greater than Britain" as meaningful and split on it. I used scikit-learn's
-      <code>OneHotEncoder</code> and <strong>fit it on the training rows only</strong>. Any value
+      greater than Britain" as meaningful and split on it. scikit-learn's
+      <code>OneHotEncoder</code> handles this, and it is <strong>fit on the training rows only</strong>. Any value
       that appears in fewer than 20 training movies is pooled into an <code>_other</code> column, so
       there aren't dozens of nearly empty columns. That leaves English vs. other for language
       (English is 1,299 of the 1,371 training movies), nine country columns (US, GB, FR, CA, DE,
@@ -155,7 +155,7 @@
 
     <p><strong>Training set and testing set</strong></p>
     <p>
-      I used the same stratified 75/25 split as every other supervised tab: 1,371 training movies
+      The split is the same stratified 75/25 split as every other supervised tab: 1,371 training movies
       and 457 testing movies, with the same movie ids. All tuning happens <em>inside</em> the
       training set using 5-fold cross-validation, so the testing set is used only once, for the
       final score.
@@ -227,7 +227,7 @@ print(ada.estimator_weights_[:12])   # the alphas</code></pre>
 
     <p><strong>Tuning the number of rounds and the learning rate</strong></p>
     <p>
-      I tried five learning rates (0.05, 0.1, 0.25, 0.5, 1.0) and every number of rounds from 1 to
+      Five learning rates (0.05, 0.1, 0.25, 0.5, 1.0) were tried, each with every number of rounds from 1 to
       500, using 5-fold cross-validation on the 1,371 training movies. <code>staged_score</code>
       gives the validation accuracy after each added stump, so one fit per fold covers the whole
       curve.
@@ -310,9 +310,10 @@ print(ada.estimator_weights_[:12])   # the alphas</code></pre>
       specifically to catch them, which a single greedy tree never does.
     </p>
     <p>
-      For context, Multinomial Naive Bayes (57.8%) is still the best three-class model on the same
-      split. So boosting closed most of the gap between trees and Naive Bayes, but didn't overtake
-      it.
+      For context, Multinomial Naive Bayes (57.8%) still beats AdaBoost on the same split. So
+      AdaBoost closed most of the gap between trees and Naive Bayes, but didn't overtake it. The
+      later boosting methods go further. See the <a href="gradient_boosting.html">GradientBoosting</a>
+      tab, and the comparison of every model at the end of the <a href="xgboost.html">XGBoost</a> tab.
     </p>
   </section>
 
@@ -323,7 +324,7 @@ print(ada.estimator_weights_[:12])   # the alphas</code></pre>
       <li><strong>Many small questions beat one big tree.</strong> No single pre-release fact decides how audiences will rate a film. Even the best stump only gets 43%. Adding up hundreds of small, weighted hints (a bit of runtime, a bit of genre, a bit of budget, a bit of country) predicts Low, Medium or High correctly 55% of the time. That's up from 50% for the best single tree and 35% for guessing.</li>
       <li><strong>Runtime is the strongest single signal.</strong> Across all 426 stumps, runtime carries over a third of the total importance. Longer films lean High and short films lean Low. That agrees with the decision trees and the logistic regression.</li>
       <li><strong>The "pretty good" movies can be found.</strong> The Medium class was the weak spot of every earlier model. AdaBoost finds 50% of Medium films, against 19% for the best tree, because boosting keeps refocusing on exactly the borderline movies earlier stumps got wrong. For a studio, that means the model can say more than "hit or miss". It can also flag the films likely to land in the middle.</li>
-      <li><strong>The ceiling is the data, not the model.</strong> Tuning moved validation accuracy only from about 51% to 53%, and the default and tuned models scored the same on test. Every model on the site now lands between 50% and 58% on the three-class task. To do much better I'd need information these pre-release features don't have, like cast, director track record or early reviews.</li>
+      <li><strong>The ceiling is the data, not the model.</strong> Tuning moved validation accuracy only from about 51% to 53%, and the default and tuned models scored the same on test. Every model on the site lands between 50% and 59% on the three-class task (see the comparison on the XGBoost tab). Doing much better would need information these pre-release features don't have, like cast, director track record or early reviews.</li>
     </ul>
   </section>
 </main>

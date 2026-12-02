@@ -98,7 +98,7 @@
 
     <p><strong>A small example</strong></p>
     <p>
-      Say we have 10 movies: 5 High and 5 Low. The parent node is as mixed as it gets, so its
+      Take 10 movies: 5 High and 5 Low. The parent node is as mixed as it gets, so its
       entropy is <strong>1.0</strong> and its Gini is <strong>0.5</strong>. Let's compare two
       possible splits.
     </p>
@@ -147,18 +147,18 @@
     <h3>Data Prep</h3>
     <p>
       Decision trees are supervised, so they need <strong>labeled data</strong>. Every movie
-      needs a known answer that the tree can learn from and that we can check its guesses
-      against. I used the same label as the Naive Bayes tab, <code>reception_class</code>, based
+      needs a known answer that the tree can learn from and that its guesses can be checked
+      against. The label is the same one as on the Naive Bayes tab, <code>reception_class</code>, based
       on the average TMDB rating: <strong>Low</strong> for 6.5 or below, <strong>Medium</strong>
-      for above 6.5 up to 7.2, and <strong>High</strong> for above 7.2. Same as before, I only
-      used things a studio knows <em>before</em> release, so vote count, popularity and revenue
+      for above 6.5 up to 7.2, and <strong>High</strong> for above 7.2. Same as before, the features are
+      only things a studio knows <em>before</em> release, so vote count, popularity and revenue
       stay out to avoid data leakage.
     </p>
     <p>
       sklearn's trees only accept numbers, so every column has to be numeric. Unlike Naive Bayes,
-      trees don't need counts or bands. They just split on thresholds, so I could leave budget (in
+      trees don't need counts or bands. They just split on thresholds, so budget (in
       millions of dollars), runtime, release year, release month, number of genres and number of
-      spoken languages as raw numbers. Scaling isn't needed either, because a split like "runtime
+      spoken languages stay as raw numbers. Scaling isn't needed either, because a split like "runtime
       under 118.5" works the same no matter what units runtime is in. Text fields became 0/1
       columns: one column per genre, plus <code>is_english</code> for the original language and
       <code>is_us</code> for the production country. After dropping the 172 movies with no budget,
@@ -177,7 +177,7 @@
 
     <p><strong>Training set and testing set</strong></p>
     <p>
-      I split the labeled data into a <strong>training set</strong> that the tree is built from
+      The labeled data is split into a <strong>training set</strong> that the tree is built from
       and a <strong>testing set</strong> that's kept away until the end to measure accuracy on
       unseen movies. The split is 75/25, so 1,371 movies are for training and 457 for testing. It's
       stratified, so both parts have the same mix of Low, Medium and High, and it's the
@@ -189,7 +189,7 @@
       A deep enough tree can get every training movie right just by giving each one its own leaf.
       If testing movies also appeared in training, the tree would just look up answers it already
       memorized, and the accuracy would mean nothing. Keeping the sets separate is the only way to
-      find out if the rules it learned actually work on new movies. My code checks this and the
+      find out if the rules it learned actually work on new movies. The code checks this and the
       overlap is zero.
     </p>
     <div class="gallery">
@@ -217,7 +217,7 @@
   <section class="block">
     <h3>Code</h3>
     <p>
-      I wrote this in Python using sklearn's <code>DecisionTreeClassifier</code>,
+      The code is written in Python using sklearn's <code>DecisionTreeClassifier</code>,
       <code>plot_tree</code> and metrics, along with <code>pandas</code> and
       <code>matplotlib</code>. The label and the split come from the same shared file the Naive
       Bayes code uses.
@@ -243,7 +243,7 @@ plot_tree(t1, feature_names=X.columns, class_names=t1.classes_, filled=True)</co
   <section class="block">
     <h3>Results</h3>
     <p>
-      I built three different trees on the same training data and tested each one on the same 457
+      Three different trees were built on the same training data, and each one was tested on the same 457
       movies:
     </p>
     <div class="table-wrap">
@@ -321,7 +321,7 @@ plot_tree(t1, feature_names=X.columns, class_names=t1.classes_, filled=True)</co
 
     <p><strong>Tree 3: Gini, depth 3, without the drama column</strong></p>
     <p>
-      For the third tree I took out <code>genre_drama</code>, the root of the first two trees,
+      For the third tree, <code>genre_drama</code> was taken out, the root of the first two trees,
       just to see what would happen. The result is a completely different tree. Now the root
       splits on <strong>runtime at 118.5 minutes</strong>. Long movies with a budget under $44.75M
       released before 2018 become the strongest High leaf (104 of 141, or 74%). Short movies over
@@ -351,7 +351,7 @@ plot_tree(t1, feature_names=X.columns, class_names=t1.classes_, filled=True)</co
 
     <p><strong>How deep should a tree go?</strong></p>
     <p>
-      I also trained Gini trees at every depth from 1 to 15. Training accuracy keeps climbing,
+      Gini trees were also trained at every depth from 1 to 15. Training accuracy keeps climbing,
       from 44% all the way to 96%. Testing accuracy peaks at about 53% around depth 8 and then
       slowly drops. With no depth limit at all, the tree grows to depth 20 with 486 leaves. It
       gets 100% of the training movies right but only 50.5% of the testing ones. That's
@@ -371,18 +371,18 @@ plot_tree(t1, feature_names=X.columns, class_names=t1.classes_, filled=True)</co
   <section class="block">
     <h3>Conclusions</h3>
     <p>
-      The trees gave me a set of plain rules for predicting how audiences will react to a movie,
+      The trees give a set of plain rules for predicting how audiences will react to a movie,
       using only what's known before release. Those rules line up well with what Naive Bayes found.
     </p>
     <ul>
       <li><strong>Drama, runtime and animation matter most.</strong> Every tree used them at the top. Dramas, long films and animated films lean High. Short, non animated, non drama movies, which is a lot of the action, comedy and horror crowd, lean Low.</li>
-      <li><strong>Spending more doesn't buy better ratings.</strong> Inside the drama branch, the <em>cheaper</em> films (under about $39M) rated higher. Tree 3 found the same thing for long movies. This matches what I saw in clustering and PCA, where budget and rating were nearly unrelated.</li>
-      <li><strong>Newer films are a bit harder to rate highly.</strong> Several trees split on release year around 2017 or 2018, with older films more likely to be High. Some of that is probably survivorship. Older movies that are still popular enough to be in my sample tend to be the ones people remember fondly.</li>
+      <li><strong>Spending more doesn't buy better ratings.</strong> Inside the drama branch, the <em>cheaper</em> films (under about $39M) rated higher. Tree 3 found the same thing for long movies. This matches what clustering and PCA showed, where budget and rating were nearly unrelated.</li>
+      <li><strong>Newer films are a bit harder to rate highly.</strong> Several trees split on release year around 2017 or 2018, with older films more likely to be High. Some of that is probably survivorship. Older movies that are still popular enough to be in this sample tend to be the ones people remember fondly.</li>
       <li><strong>The middle is still hard.</strong> Like Naive Bayes, the trees struggle with Medium movies. The features say which direction a movie leans but can't pin down "pretty good" vs. "just okay".</li>
     </ul>
     <p>
       Comparing the two tabs, Naive Bayes (57.8%) beat the best tree (50.1%) on the exact same
-      testing movies. That makes sense for this data. Most of my features are small yes or no
+      testing movies. That makes sense for this data. Most of the features are small yes or no
       signals, like a dozen genres, the language and the season. Naive Bayes adds up all of them at
       once, while a shallow tree can only ask a few questions before it has to stop. The trees win
       on being easy to explain though. A rule like "a drama under $39M made before 2018 is probably

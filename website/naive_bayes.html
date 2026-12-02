@@ -64,7 +64,7 @@
     <p>
       One more detail matters. If a feature never appears with a class in the training data, its
       probability would be zero, and that one zero would wipe out the whole product. To stop that,
-      we use <strong>Laplace smoothing</strong>, which adds a small count (here, 1) to everything so
+      <strong>Laplace smoothing</strong> is used. It, which adds a small count (here, 1) to everything so
       no probability is ever exactly zero.
     </p>
     <p><strong>What it's used for</strong></p>
@@ -72,13 +72,13 @@
       Naive Bayes is a classic for text. Spam filters, sentiment analysis, sorting news articles
       by topic and tagging support tickets all use it. It's also handy as a quick baseline model
       for any classification problem, medical screening, and recommendation systems, since it's
-      fast and easy to explain. In this project I use it to predict how well audiences will rate a
+      fast and easy to explain. In this project it predicts how well audiences will rate a
       movie from things a studio already knows before release.
     </p>
     <p><strong>Two common versions</strong></p>
     <ul>
       <li>
-        <strong>Multinomial Naive Bayes</strong> is the standard one we covered in class. It
+        <strong>Multinomial Naive Bayes</strong> is the standard, most common version. It
         expects <em>counts</em>, like how many times each word shows up in a document. The
         likelihood of a feature is based on how often it occurs in that class compared to all
         features in that class. The inputs have to be non negative numbers, so text gets turned
@@ -94,14 +94,14 @@
     </ul>
     <p>
       There's also <strong>Gaussian Naive Bayes</strong>, which assumes each numeric feature
-      follows a bell curve inside each class. I didn't need it here because all my features are
-      0/1 indicators. Since my data is binary, I ran Bernoulli alongside Multinomial to compare
+      follows a bell curve inside each class. It isn't needed here because all the features are
+      0/1 indicators. Since the data is binary, Bernoulli was run alongside Multinomial to compare
       the two.
     </p>
     <div class="gallery wide">
       <figure>
         <a class="zoom" href="assets/img/naive_bayes/concept_nb_scoring.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/naive_bayes/concept_nb_scoring.png" alt="Prior, likelihood and posterior for one test movie scored by Multinomial Naive Bayes"></a>
-        <figcaption><strong>How Naive Bayes scores a real movie.</strong> The Shawshank Redemption from my testing set. Step 1 is the prior for each class. Step 2 adds up the log likelihoods of its features (crime, drama, 140+ minutes, 1990s, fall release and so on). The likelihood bars are all below zero because they're logs of small probabilities, so the bar closest to zero is the most likely. That's High here. Step 3 combines both into the posterior. The model gives High a 78% chance, and that's the right answer.</figcaption>
+        <figcaption><strong>How Naive Bayes scores a real movie.</strong> The Shawshank Redemption from the testing set. Step 1 is the prior for each class. Step 2 adds up the log likelihoods of its features (crime, drama, 140+ minutes, 1990s, fall release and so on). The likelihood bars are all below zero because they're logs of small probabilities, so the bar closest to zero is the most likely. That's High here. Step 3 combines both into the posterior. The model gives High a 78% chance, and that's the right answer.</figcaption>
       </figure>
     </div>
   </section>
@@ -111,13 +111,13 @@
     <h3>Data Prep</h3>
     <p>
       Naive Bayes is supervised, so the first thing it needs is <strong>labeled data</strong>.
-      Every movie needs a known answer for the model to learn from. Unlabeled data, like what I
+      Every movie needs a known answer for the model to learn from. Unlabeled data, like the data
       used for clustering, can't be used here because there's nothing to check the guesses
       against.
     </p>
     <p><strong>Making the label</strong></p>
     <p>
-      I created a label called <code>reception_class</code> from each movie's average TMDB rating:
+      A label called <code>reception_class</code> was created from each movie's average TMDB rating:
     </p>
     <ul>
       <li><strong>Low:</strong> rating of 6.5 or below (539 movies)</li>
@@ -125,27 +125,26 @@
       <li><strong>High:</strong> above 7.2 (646 movies)</li>
     </ul>
     <p>
-      I picked these cut points because they split the data into three groups of similar size. I
-      didn't use the older <code>rating_tier</code> column because its "Poor" group only has 13
+      These cut points split the data into three groups of similar size. The older <code>rating_tier</code> column wasn't used because its "Poor" group only has 13
       movies, which is way too few to learn from.
     </p>
     <p><strong>Choosing features without cheating</strong></p>
     <p>
-      I only used things a studio knows <em>before</em> a movie comes out: genres, budget,
+      The features are only things a studio knows <em>before</em> a movie comes out: genres, budget,
       runtime, release era, release season, original language, production country and how many
-      genres it has. I left out vote count, popularity and revenue on purpose. Those are measured
+      genres it has. Vote count, popularity and revenue were left out on purpose. Those are measured
       after release, and they'd sneak information about the answer into the model. That's called
       data leakage, and it makes a model look far better than it really is.
     </p>
     <p><strong>Turning everything into counts</strong></p>
     <p>
-      I used sklearn's <code>MultinomialNB</code>, which only accepts non negative numbers. So
+      The model is sklearn's <code>MultinomialNB</code>, which only accepts non negative numbers. So
       every feature became a 0/1 indicator column. Genres were already lists, so each genre got its
       own column, and a movie can have several 1s there. Numeric fields like budget and runtime
       were sorted into bands (for example, budget under $20M, $20 to 60M, $60 to 120M, over
-      $120M), and each band became a column. I used fixed cut points instead of percentiles of the
-      full dataset so that nothing about the testing set leaked into how I coded the training set.
-      I also dropped 172 movies with no budget listed. That left <strong>1,828 labeled movies with
+      $120M), and each band became a column. The bands use fixed cut points instead of percentiles of the
+      full dataset so that nothing about the testing set leaks into how the training set is coded.
+      The 172 movies with no budget listed were dropped. That left <strong>1,828 labeled movies with
       43 indicator columns</strong>.
     </p>
     <div class="gallery">
@@ -161,20 +160,20 @@
 
     <p><strong>Training set and testing set</strong></p>
     <p>
-      Next I split the labeled data into two parts. The <strong>training set</strong> is what the
+      Next the labeled data was split into two parts. The <strong>training set</strong> is what the
       model learns from. The <strong>testing set</strong> is held back and only used at the end to
-      see how well the model does on movies it has never seen. I used sklearn's
-      <code>train_test_split</code> to put 75% of the movies (1,371) in training and 25% (457) in
-      testing. I made it <em>stratified</em>, so each side has the same mix of Low, Medium and High,
-      and I fixed the random seed so the split is the same every time. The Decision Trees tab uses
+      see how well the model does on movies it has never seen. sklearn's
+      <code>train_test_split</code> puts 75% of the movies (1,371) in training and 25% (457) in
+      testing. The split is <em>stratified</em>, so each side has the same mix of Low, Medium and High,
+      and the random seed is fixed so the split is the same every time. The Decision Trees tab uses
       this exact same split, so the two models are tested on the exact same movies.
     </p>
     <p>
       The two sets <strong>must be disjoint</strong>, meaning no movie can be in both. If a movie
       was in the training set and also showed up in testing, the model would basically be taking a
       test it already saw the answers to. The accuracy would look great but it wouldn't tell you
-      anything about how the model handles new movies, which is the whole point. I checked this in
-      the code and the overlap is zero.
+      anything about how the model handles new movies, which is the whole point. The code checks
+      this and the overlap is zero.
     </p>
     <div class="gallery">
       <figure>
@@ -234,7 +233,7 @@ print(confusion_matrix(y_test, pred, labels=["Low", "Medium", "High"]))</code></
     </p>
     <p>
       Training accuracy was 55.1%, which is actually a little lower than the testing score. That
-      tells me the model isn't overfitting. It's a simple model and it isn't memorizing anything.
+      shows the model isn't overfitting. It's a simple model and it isn't memorizing anything.
     </p>
     <div class="gallery">
       <figure>
@@ -290,7 +289,7 @@ print(confusion_matrix(y_test, pred, labels=["Low", "Medium", "High"]))</code></
       better with audiences, while short horror films, action films and comedies tend to score
       lower. Foreign language films, especially Japanese ones, rate very highly in this data. Part
       of that is probably selection, since only the best foreign films get enough English speaking
-      votes on TMDB to make it into my sample in the first place. Summer and spring releases lean
+      votes on TMDB to make it into this sample in the first place. Summer and spring releases lean
       Low, which fits the idea that those seasons are packed with crowd pleasers made for big
       openings instead of reviews. Fall releases are where you'd expect the award contenders.
     </p>

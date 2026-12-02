@@ -35,12 +35,306 @@
 <main>
   <h2 class="page-title">XGBoost</h2>
 
+  <!-- ============================================================ OVERVIEW -->
   <section class="block">
     <h3>Overview</h3>
     <p>
-      XGBoost (eXtreme Gradient Boosting) is a fast, regularized implementation of gradient boosting. It adds penalties on tree complexity, built-in handling of missing values and column subsampling. It will be applied to the same reception-class task so it can be compared with AdaBoost and the decision trees.
+      <strong>XGBoost</strong> (eXtreme Gradient Boosting, Chen and Guestrin, 2016) is gradient
+      boosting with more control built in. The core recipe is the same as on the GradientBoosting
+      tab: a running sum of small trees, each one fit to correct the current errors and scaled by a
+      learning rate. What XGBoost adds is a <em>regularized</em> objective that penalizes overly
+      complex trees, a more precise way of growing each tree, and practical tools like early
+      stopping that make overfitting much easier to control.
     </p>
-    <p class="status-note">Full analysis arrives in a later module.</p>
+
+    <p><strong>The regularized objective</strong></p>
+    <p>
+      Plain gradient boosting minimizes only the training loss. XGBoost minimizes the loss
+      <em>plus a penalty on every tree</em>:
+    </p>
+    <p style="text-align:center"><em>Objective = &Sigma;<sub>i</sub> loss(y<sub>i</sub>, &ycirc;<sub>i</sub>) + &Sigma;<sub>trees</sub> [ &gamma; &middot; T + &frac12; &lambda; &middot; &Sigma;<sub>j</sub> w<sub>j</sub><sup>2</sup> ]</em></p>
+    <ul>
+      <li>
+        <strong>&gamma; &middot; T, a penalty on the number of leaves.</strong> <em>T</em> is the
+        number of leaves in a tree, and <strong>gamma</strong> (&gamma;) is the price of each one.
+        A split is only worth making if it lowers the loss by more than &gamma;. Otherwise it gets
+        pruned. Larger &gamma; means smaller, more conservative trees.
+      </li>
+      <li>
+        <strong>&frac12; &lambda; &Sigma; w<sub>j</sub><sup>2</sup>, a penalty on large leaf
+        weights.</strong> Each leaf <em>j</em> outputs a number <em>w<sub>j</sub></em> that gets
+        added to the running score. <strong>lambda</strong> (&lambda;) is an L2 (ridge) penalty
+        that pulls those outputs toward 0. With the penalty, the best leaf value becomes
+        <em>w* = &minus;G / (H + &lambda;)</em>, where <em>G</em> and <em>H</em> are the sums of
+        the first and second derivatives of the loss for the rows in that leaf. A leaf built on
+        only a few movies has a small <em>H</em>, so &lambda; shrinks it a lot. A leaf built on
+        hundreds of movies barely changes. That's exactly how small, noisy leaves should be treated.
+      </li>
+    </ul>
+    <p>
+      XGBoost also uses <strong>second-order</strong> information. It looks at both the gradient
+      and the curvature (Hessian) of the loss, which lets it score candidate splits and set leaf
+      values in one exact formula instead of a rough fit. On top of that, it can
+      <strong>subsample rows and columns</strong> for each tree (like a random forest, to make the
+      trees less alike), it handles missing values by learning which way to send them, and it is
+      heavily optimized to run fast.
+    </p>
+    <div class="gallery">
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/concept_regularization.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/concept_regularization.png" alt="Lambda shrinking leaf weights and gamma pruning weak splits"></a>
+        <figcaption><strong>The two penalties.</strong> Left: as &lambda; grows, every leaf's output shrinks toward 0. A leaf with 5 rows is cut to a third of its size by &lambda; = 10, while a leaf with 100 rows keeps over 90%. Right: &gamma; acts like an entry fee for a split. Splits whose gain is below &gamma; (here 1.0) are pruned. The bars are illustrative numbers.</figcaption>
+      </figure>
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/concept_gb_vs_xgb.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/concept_gb_vs_xgb.png" alt="Table comparing gradient boosting and XGBoost"></a>
+        <figcaption><strong>What XGBoost adds.</strong> The same boosting idea, plus a penalized objective, second-order split scoring, shrunken leaf values, gamma pruning, early stopping and engineering for speed.</figcaption>
+      </figure>
+    </div>
+
+    <p><strong>Early stopping</strong></p>
+    <p>
+      The GradientBoosting tab showed that boosting has a <em>best</em> number of trees, and that
+      going past it overfits. Early stopping finds that number automatically. A
+      <strong>validation set</strong> is held out from the training data. After every round,
+      XGBoost checks the validation loss. If it hasn't improved for a set number of rounds (the
+      <em>patience</em>, here 50), training stops and the model goes back to the round with the best
+      validation loss. That means <code>n_estimators</code> no longer has to be guessed. It can be
+      set very high (2,000 here), and early stopping cuts it off at the right point. The validation
+      set has to be separate from both the rows the trees are fit on and the testing set. Otherwise
+      the stopping point would be chosen by the same data it's supposed to protect.
+    </p>
+  </section>
+
+  <!-- ============================================================ DATA PREP -->
+  <section class="block">
+    <h3>Data Prep</h3>
+    <p>
+      XGBoost is supervised, so it needs <strong>labeled data</strong>. The task is the same as on
+      the other classification tabs, so every model can be compared on the same movies: predict
+      <code>reception_class</code> (<strong>Low</strong> for a TMDB rating of 6.5 or below,
+      <strong>Medium</strong> above 6.5 up to 7.2, <strong>High</strong> above 7.2) from things
+      known before release. That covers 1,828 movies with a known budget. XGBoost needs class
+      labels as the integers 0, 1 and 2, so a <code>LabelEncoder</code> maps High, Low and Medium
+      to numbers, and they're mapped back for reporting.
+    </p>
+    <p>
+      <strong>Turning categorical columns into numbers.</strong> XGBoost only accepts numeric
+      input. Six columns are already numeric (<code>budget_musd</code>, <code>runtime</code>,
+      <code>release_year</code>, <code>release_month</code>, <code>num_genres</code>,
+      <code>num_spoken_languages</code>) and are used as they are. Trees don't need scaling. The
+      text column <code>genres</code> ("Drama|Crime") becomes 18 0/1 columns, one per genre. The
+      three single-value categorical columns, <code>original_language</code>,
+      <code>primary_country</code> and <code>release_season</code>, are <strong>one-hot
+      encoded</strong> with scikit-learn's <code>OneHotEncoder</code>: every frequent value gets its
+      own 0/1 column, and values seen in fewer than 20 training movies are pooled into an
+      <code>_other</code> column. The encoder is fit on the training rows only, so nothing about the
+      test movies leaks into the encoding. That turns 3 text columns into 15 numeric ones, for
+      <strong>39 features</strong> in total. (Recent XGBoost versions can also split on categories
+      directly, but one-hot encoding keeps the features identical to the AdaBoost and
+      GradientBoosting tabs, so the comparison is fair.)
+    </p>
+    <div class="gallery">
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/data_before.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/data_before.png" alt="Data before encoding with three categorical text columns"></a>
+        <figcaption><strong>Before.</strong> <code>original_language</code>, <code>primary_country</code> and <code>release_season</code> are text, and XGBoost can't use them as they are.</figcaption>
+      </figure>
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/data_onehot.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/data_onehot.png" alt="Each categorical value next to its one-hot columns"></a>
+        <figcaption><strong>The one-hot step.</strong> Each text value sits next to the 0/1 columns it becomes. For example, "GB" turns into <code>primary_country_GB = 1</code>, with every other country column 0.</figcaption>
+      </figure>
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/data_after.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/data_after.png" alt="All-numeric labeled data for XGBoost"></a>
+        <figcaption><strong>After.</strong> The all-numeric, labeled data XGBoost is trained on. Only some of the 39 feature columns fit in the picture.</figcaption>
+      </figure>
+    </div>
+
+    <p><strong>Training set, validation set and testing set</strong></p>
+    <p>
+      The movies are first split 75/25 into the same stratified <strong>training set</strong>
+      (1,371 movies) and <strong>testing set</strong> (457 movies) used on every supervised tab,
+      matched by movie id. Early stopping needs a third group, so the training set is split again,
+      stratified 80/20, into a <strong>fitting set</strong> (1,096 movies) that the trees are
+      built from and a <strong>validation set</strong> (275 movies) used only to decide when to stop
+      and which settings to keep. The 457 testing movies are used exactly once, at the very end.
+    </p>
+    <p>
+      All three sets <strong>must be disjoint</strong>. If test movies were in the fitting set, the
+      model would be graded on movies it had already learned, which measures memory and not
+      prediction. If validation movies were in the fitting set, early stopping couldn't see
+      overfitting, because the validation loss would keep falling along with the training loss.
+      If the testing set were used for early stopping or tuning, it would become part of training,
+      and the final score would be too optimistic. The code checks that no id appears in more than
+      one set.
+    </p>
+    <div class="gallery">
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/fit_sample.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/fit_sample.png" alt="Sample of the fitting part of the training set"></a>
+        <figcaption><strong>Training set, fitting part</strong> (1,096 movies). The trees are built from these.</figcaption>
+      </figure>
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/validation_sample.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/validation_sample.png" alt="Sample of the validation set"></a>
+        <figcaption><strong>Validation set</strong> (275 movies). Used for early stopping and tuning.</figcaption>
+      </figure>
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/test_sample.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/test_sample.png" alt="Sample of the testing set"></a>
+        <figcaption><strong>Testing set</strong> (457 movies). The same movies as every other tab, used once.</figcaption>
+      </figure>
+    </div>
+    <div class="data-links">
+      <a href="../data/prepared/ada_before.csv">Data before encoding (CSV)</a>
+      <a href="../data/prepared/xgb_labeled.csv">Labeled data (CSV)</a>
+      <a href="../data/prepared/xgb_fit.csv">Training: fitting set (CSV)</a>
+      <a href="../data/prepared/xgb_validation.csv">Training: validation set (CSV)</a>
+      <a href="../data/prepared/xgb_test.csv">Testing set (CSV)</a>
+    </div>
+  </section>
+
+  <!-- ============================================================ CODE -->
+  <section class="block">
+    <h3>Code</h3>
+    <p>
+      The code is in Python, using the <code>xgboost</code> package
+      (<code>XGBClassifier</code>, version 3.2) together with scikit-learn for encoding, splitting
+      and metrics, plus <code>pandas</code> and <code>matplotlib</code>. The same script also builds
+      the final comparison of every supervised model on the site.
+    </p>
+    <div class="data-links">
+      <a href="../scripts/xgboost_model.py">xgboost_model.py (full code)</a>
+      <a href="../scripts/adaboost.py">adaboost.py (shared encoding)</a>
+      <a href="../scripts/supervised_prep.py">supervised_prep.py (label and split)</a>
+    </div>
+<pre><code>import xgboost as xgb
+
+model = xgb.XGBClassifier(
+    n_estimators=2000,            # upper limit; early stopping picks the real number
+    max_depth=2, learning_rate=0.1,
+    reg_lambda=1.0, gamma=0.5,    # the two regularization penalties
+    subsample=0.9, colsample_bytree=0.8,
+    objective="multi:softprob", eval_metric="mlogloss",
+    early_stopping_rounds=50, tree_method="hist", random_state=42)
+
+model.fit(X_fit, y_fit, eval_set=[(X_fit, y_fit), (X_val, y_val)], verbose=False)
+print(model.best_iteration + 1)                  # rounds kept
+pred = model.predict(X_test)                     # testing set, used once
+print(accuracy_score(y_test, pred))
+gain = model.get_booster().get_score(importance_type="gain")</code></pre>
+  </section>
+
+  <!-- ============================================================ RESULTS -->
+  <section class="block">
+    <h3>Results</h3>
+
+    <p><strong>Tuning 1: tree depth and learning rate</strong></p>
+    <p>
+      Twelve combinations of <code>max_depth</code> (2, 3, 4, 6) and <code>learning_rate</code>
+      (0.03, 0.1, 0.3) were trained on the fitting set, each with early stopping on the validation
+      set.
+    </p>
+    <div class="gallery wide">
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/tuning_depth_lr.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/tuning_depth_lr.png" alt="Validation accuracy and rounds kept for each depth and learning rate"></a>
+        <figcaption><strong>Depth &times; learning rate.</strong> Left: validation accuracy. Right: the number of rounds early stopping kept. Shallow trees did best (depth 2 with learning rate 0.1 reached 51.6%), and depth 6 was the worst row. Early stopping adjusts the number of rounds for each setting on its own: 337 rounds for depth 2 at 0.03, but only 5 for depth 6 at 0.3, where big trees and big steps overfit almost immediately.</figcaption>
+      </figure>
+    </div>
+
+    <p><strong>Tuning 2: the regularization penalties</strong></p>
+    <p>
+      At the best depth and learning rate, 25 combinations of <strong>lambda</strong> (0, 1, 5, 20,
+      50) and <strong>gamma</strong> (0, 0.5, 1, 2, 5) were tested, again with early stopping.
+    </p>
+    <div class="gallery">
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/tuning_regularization.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/tuning_regularization.png" alt="Validation accuracy across lambda and gamma"></a>
+        <figcaption><strong>Lambda &times; gamma.</strong> A small amount of regularization helps. &lambda; = 1 with &gamma; = 0.5 gave the best validation accuracy (52.0%). Too much hurts. &gamma; = 5 prunes so hard that the trees can barely split, and accuracy drops to 46 to 48%.</figcaption>
+      </figure>
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/early_stopping.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/early_stopping.png" alt="Training and validation log-loss with early stopping, and validation accuracy by round"></a>
+        <figcaption><strong>Early stopping on the final model.</strong> Left: log-loss on the fitting set keeps falling, while validation log-loss flattens and reaches its lowest point at round 72. After 50 more rounds without improvement (shaded), training stops at round 122 and the model goes back to round 72. Right: validation accuracy climbs from about 43% to about 52% by round 72, then drifts down. That's the overfitting early stopping is there to catch.</figcaption>
+      </figure>
+    </div>
+    <p>
+      The final setting is <strong>max_depth 2, learning rate 0.1, &lambda; = 1, &gamma; = 0.5,
+      with 72 rounds</strong> chosen by early stopping. The validation scores are all in a narrow
+      band (46 to 52%), and the validation set has only 275 movies, so one movie is worth 0.36
+      points. The tuning is best read as "keep the trees small and the penalties light", not as a
+      precise optimum.
+    </p>
+
+    <p><strong>The final model on the testing set</strong></p>
+    <p>
+      On the 457 testing movies, XGBoost gets <strong>59.3% accuracy</strong> (271 correct). The
+      baseline of always guessing the largest class gets 35.2%. That's higher than the 52.0% seen on
+      the validation set. With only 275 validation movies, the validation score is noisy, and the
+      gap is within that noise. The testing set was not used for any choice, so 59.3% is an honest,
+      one-time score.
+    </p>
+    <div class="gallery">
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/cm_xgboost.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/cm_xgboost.png" alt="Confusion matrix for XGBoost"></a>
+        <figcaption><strong>Confusion matrix (59.3%).</strong> The diagonal (83, 81, 107) is the correct calls. Only 22 movies are off by two steps (Low called High or High called Low), the fewest of any model on the site. Almost every mistake is a next-door mix-up with Medium.</figcaption>
+      </figure>
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/feature_importance.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/feature_importance.png" alt="XGBoost feature importance by gain"></a>
+        <figcaption><strong>Feature importance (gain).</strong> Gain is the average drop in loss each time a feature is used for a split. Drama is clearly first (16% of total gain). Next come non-English original language, horror, animation, runtime and English language, all between 4% and 6%. Runtime ranks lower here than on the other tabs because gain measures the average size of each split, and runtime is split on many times in small steps instead of a few big ones.</figcaption>
+      </figure>
+    </div>
+    <p>
+      XGBoost is the most balanced model on the site. It finds 62% of Low films, 50% of Medium and
+      67% of High. On the simpler question "High vs. not High", its predictions are right 78.6% of
+      the time. That's better than the dedicated two-class logistic regression (75.5%) and Naive
+      Bayes (77.0%) on the Regression tab, even though XGBoost was trained on the harder
+      three-class problem.
+    </p>
+
+    <p><strong>Every supervised model on the same test set</strong></p>
+    <p>
+      Every model below was trained on the same 1,371 training movies and tested on the same 457
+      testing movies, for the same three-class task. Logistic regression appears in its
+      three-class form here, refit on the Regression tab's features. Its two-class version (High
+      vs. not High, 75.5%) answers a different question, so it can't share this table.
+    </p>
+    <div class="table-wrap">
+      <table class="results-table">
+        <tr><th>Rank</th><th>Model</th><th>Accuracy</th><th>Correct (of 457)</th><th>Macro F1</th><th>Recall: Low</th><th>Recall: Medium</th><th>Recall: High</th><th>High vs. not High</th></tr>
+        <tr><td>1</td><td><strong>XGBoost</strong> (depth 2, 72 rounds)</td><td><strong>59.3%</strong></td><td>271</td><td><strong>0.595</strong></td><td>61.5%</td><td><strong>50.3%</strong></td><td>66.5%</td><td><strong>78.6%</strong></td></tr>
+        <tr><td>2</td><td>Naive Bayes (Multinomial)</td><td>57.8%</td><td>264</td><td>0.579</td><td><strong>65.2%</strong></td><td>47.8%</td><td>61.5%</td><td>76.1%</td></tr>
+        <tr><td>3</td><td>Gradient boosting (171 stumps)</td><td>56.5%</td><td>258</td><td>0.562</td><td>51.9%</td><td>49.7%</td><td>67.1%</td><td>75.7%</td></tr>
+        <tr><td>4</td><td>Logistic regression (3-class)</td><td>55.4%</td><td>253</td><td>0.553</td><td>61.5%</td><td>42.2%</td><td>63.4%</td><td>75.7%</td></tr>
+        <tr><td>5</td><td>AdaBoost (426 stumps)</td><td>54.9%</td><td>251</td><td>0.551</td><td>53.3%</td><td><strong>50.3%</strong></td><td>60.9%</td><td>73.7%</td></tr>
+        <tr><td>6</td><td>Decision tree (entropy, depth 4)</td><td>50.1%</td><td>229</td><td>0.474</td><td>60.7%</td><td>19.3%</td><td><strong>72.0%</strong></td><td>66.3%</td></tr>
+        <tr><td></td><td>Baseline: always the largest class</td><td>35.2%</td><td>161</td><td></td><td></td><td></td><td></td><td>64.8%</td></tr>
+      </table>
+    </div>
+    <div class="gallery">
+      <figure>
+        <a class="zoom" href="assets/img/xgboost/all_models_comparison.png" target="_blank" rel="noopener" title="Click to view full size"><img src="assets/img/xgboost/all_models_comparison.png" alt="Bar chart of accuracy for every supervised model on the same test set"></a>
+        <figcaption><strong>All six models, same 457 movies.</strong> Every model clears the 35.2% baseline by at least 15 points, and the top five sit within 4.4 points of each other.</figcaption>
+      </figure>
+    </div>
+    <p>
+      <strong>XGBoost did best</strong>, at 59.3%. It beats the runner-up, Naive Bayes (57.8%), by
+      <strong>1.5 points</strong> (7 more movies right). It beats gradient boosting by 2.8 points,
+      logistic regression by 3.9, AdaBoost by 4.4 and the single decision tree by <strong>9.2
+      points</strong> (42 more movies). It also has the best macro F1 (0.595), which means its
+      accuracy isn't coming from favoring one class. The single tree's 72% High recall looks
+      impressive, but it comes from almost giving up on Medium (19%). A gap of 1.5 points on 457
+      movies is too small to call XGBoost clearly better than Naive Bayes. The two are effectively
+      tied at the top. The bigger lesson is the order of the field: a single tree is clearly
+      weakest, every ensemble beats it by 5 to 9 points, and the best regularized ensemble matches
+      or slightly beats the simple probabilistic model, which has been strong since the Naive Bayes
+      tab.
+    </p>
+  </section>
+
+  <!-- ============================================================ CONCLUSIONS -->
+  <section class="block">
+    <h3>Conclusions</h3>
+    <ul>
+      <li><strong>About 6 in 10 films can be correctly placed as Low, Medium or High before release.</strong> The best model gets 59% of films right using nothing a studio wouldn't know on the day the film is greenlit: genre, runtime, budget, language, country and release timing. Guessing would get about 35%.</li>
+      <li><strong>Big mistakes are rare.</strong> Only 22 of 457 films (5%) were placed at the wrong <em>end</em> of the scale. A film the model calls likely to be loved almost never turns out to be disliked, and the other way around. Most errors are about telling "good" from "great" or "good" from "mediocre".</li>
+      <li><strong>Drama is the single most informative fact.</strong> Whether a film is a drama is worth far more to the model than any other feature. Non-English films, animation and longer runtimes push toward High, and horror and big English-language productions push toward Low. These are the same factors every method on the site found, through very different routes.</li>
+      <li><strong>Restraint wins.</strong> The best settings used shallow trees, light penalties and only 72 rounds. Bigger, more complex models overfit. For a question like "how will audiences receive this film?", a handful of simple, well-supported signals carry real information, and squeezing harder mostly finds noise.</li>
+      <li><strong>All methods agree on how much is predictable.</strong> Six very different models land between 50% and 59%. That limit comes from the data, not the methods. Audience reception also depends on the craft of the film itself, which no pre-release spreadsheet captures.</li>
+    </ul>
   </section>
 </main>
 
